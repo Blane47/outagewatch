@@ -1,0 +1,10 @@
+# Local kind cluster: images built on this machine and loaded with `kind load docker-image`.
+image:
+  registry: local
+  tag: dev
+  pullPolicy: Never
+secret:
+  adminToken: local-admin-token
+ingress:
+  # Raised so the zero-downtime and k6 tests from one machine are not throttled.
+  apiRateLimitRpm: 3000

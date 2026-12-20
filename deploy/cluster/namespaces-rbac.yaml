@@ -1,0 +1,71 @@
+# Namespaces and who may do what in them. Apply once per cluster:
+#   kubectl apply -f deploy/cluster/namespaces-rbac.yaml
+# Group names come from the cluster's identity provider (on kind, use
+# `kubectl --as=dev --as-group=outagewatch-developers` to try them out).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: outagewatch
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+# Developers can look at everything and read logs, but not change or exec into pods:
+# every change goes through Git and the pipeline.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: developer-read-only
+  namespace: outagewatch
+rules:
+  - apiGroups: ["", "apps", "batch", "autoscaling", "policy", "networking.k8s.io"]
+    resources: ["pods", "pods/log", "services", "endpoints", "configmaps", "events",
+                "deployments", "replicasets", "statefulsets", "jobs",
+                "horizontalpodautoscalers", "poddisruptionbudgets", "ingresses", "networkpolicies"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: developers-read-only
+  namespace: outagewatch
+subjects:
+  - kind: Group
+    name: outagewatch-developers
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: developer-read-only
+  apiGroup: rbac.authorization.k8s.io
+---
+# On-call can additionally restart deployments and delete stuck pods (runbook actions),
+# still without reading Secrets.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: on-call
+  namespace: outagewatch
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "services", "endpoints", "configmaps", "events"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "deployments/scale", "statefulsets", "replicasets"]
+    verbs: ["get", "list", "watch", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: on-call
+  namespace: outagewatch
+subjects:
+  - kind: Group
+    name: outagewatch-on-call
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: on-call
+  apiGroup: rbac.authorization.k8s.io

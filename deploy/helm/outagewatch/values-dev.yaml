@@ -1,0 +1,7 @@
+# Shared dev environment: images from GHCR, in-cluster Postgres/Redis, monitoring on.
+image:
+  tag: main
+ingress:
+  host: dev.outagewatch.localtest.me
+monitoring:
+  enabled: true

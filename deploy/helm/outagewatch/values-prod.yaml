@@ -1,0 +1,25 @@
+# Production: managed Postgres/Redis, secrets from outside Helm, autoscaling, TLS, alerts.
+image:
+  tag: "0.1.0"   # CI/GitOps replaces this with an exact version or digest; never "main" in prod
+secret:
+  existingSecret: outagewatch-secrets
+api:
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+worker:
+  replicas: 2
+web:
+  replicas: 3
+ingress:
+  host: outagewatch.example.org   # placeholder until the team has a real domain
+  tls:
+    enabled: true
+    clusterIssuer: letsencrypt-prod
+postgres:
+  enabled: false
+redis:
+  enabled: false
+monitoring:
+  enabled: true

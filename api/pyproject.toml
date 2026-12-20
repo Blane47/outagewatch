@@ -1,0 +1,12 @@
+[tool.pytest.ini_options]
+pythonpath = [".", "tests"]
+addopts = "-q"
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
+
+[tool.coverage.run]
+source = ["app"]
+omit = ["app/migrate.py"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true

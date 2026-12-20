@@ -1,0 +1,7 @@
+OutageWatch is deploying as release "{{ .Release.Name }}".
+
+  Watch the rollout:   kubectl -n {{ .Release.Namespace }} rollout status deploy/{{ include "ow.fullname" . }}-api
+{{- if .Values.ingress.enabled }}
+  Open the board:      http{{ if .Values.ingress.tls.enabled }}s{{ end }}://{{ .Values.ingress.host }}/
+{{- end }}
+  API readiness:       kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "ow.fullname" . }}-api 8000 & curl localhost:8000/readyz

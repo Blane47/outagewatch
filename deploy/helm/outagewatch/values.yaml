@@ -1,0 +1,90 @@
+# Defaults shared by every environment. values-dev.yaml / values-prod.yaml override them.
+
+image:
+  registry: ghcr.io/blane47
+  tag: main
+  pullPolicy: IfNotPresent
+  # Pin by digest in prod (set by CI / GitOps): digests.api: sha256:...
+  digests: {}
+
+config:
+  areas: "Molyko,Great Soppo,Bonduma,Buea Town,Mile 17,Bokwango,Muea,Bomaka,Check Point,Clerks Quarters"
+  reportsPerHour: 5
+  confirmThreshold: 3
+  restoreThreshold: 3
+  mergeWindowMinutes: 120
+  staleHours: 6
+
+secret:
+  # Real environments: name a Secret created outside Helm (keys DATABASE_URL, REDIS_URL,
+  # ADMIN_TOKEN, DEVICE_SALT). Leave empty to let the chart make one from the dev values below.
+  existingSecret: ""
+  adminToken: ""
+  deviceSalt: "change-me-dev-salt"
+  databaseUrl: ""  # ignored while postgres.enabled
+  redisUrl: ""     # ignored while redis.enabled
+
+api:
+  replicas: 3
+  resources:
+    requests: { cpu: 50m, memory: 96Mi }
+    limits: { cpu: 500m, memory: 256Mi }
+  autoscaling:
+    enabled: false
+    minReplicas: 3
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+  pdb:
+    minAvailable: 2
+
+worker:
+  replicas: 1
+  resources:
+    requests: { cpu: 25m, memory: 64Mi }
+    limits: { cpu: 250m, memory: 192Mi }
+
+web:
+  replicas: 2
+  resources:
+    requests: { cpu: 10m, memory: 16Mi }
+    limits: { cpu: 100m, memory: 64Mi }
+  pdb:
+    minAvailable: 1
+
+ingress:
+  enabled: true
+  className: nginx
+  host: outagewatch.localtest.me   # *.localtest.me resolves to 127.0.0.1: handy for kind
+  # Edge limit (F5): requests per minute per client IP on /api.
+  apiRateLimitRpm: 60
+  tls:
+    enabled: false
+    clusterIssuer: ""
+    secretName: outagewatch-tls
+
+# In-cluster Postgres and Redis for dev and the lab only. Prod points at managed services.
+postgres:
+  enabled: true
+  image: postgres:17-alpine
+  user: outagewatch
+  database: outagewatch
+  password: outagewatch-dev-only
+  storage: 1Gi
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+
+redis:
+  enabled: true
+  image: redis:8-alpine
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { cpu: 200m, memory: 128Mi }
+
+networkPolicy:
+  enabled: true
+
+monitoring:
+  enabled: false
+  # kube-prometheus-stack only picks up objects carrying its release label.
+  prometheusRelease: kube-prometheus-stack

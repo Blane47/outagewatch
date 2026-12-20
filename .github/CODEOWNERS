@@ -1,0 +1,4 @@
+# Every PR needs one approving review from someone other than its author.
+# Fill in GitHub usernames once everyone has accepted the repository invite, e.g.:
+# /api/      @api-owner
+# /web/      @web-owner

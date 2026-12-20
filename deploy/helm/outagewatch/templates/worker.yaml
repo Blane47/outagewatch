@@ -1,0 +1,63 @@
+{{- $name := include "ow.fullname" . -}}
+{{- $sel := dict "root" . "component" "worker" -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-worker
+  labels: {{- include "ow.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: {{- include "ow.selector" $sel | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "ow.labels" . | nindent 8 }}
+        app.kubernetes.io/component: worker
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ $name }}
+      automountServiceAccountToken: false
+      securityContext: {{- include "ow.podSecurity" (dict "uid" 10001) | nindent 8 }}
+      terminationGracePeriodSeconds: 20
+      containers:
+        - name: worker
+          image: {{ include "ow.image" $sel }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: metrics
+              containerPort: 9100
+          envFrom:
+            - configMapRef: { name: {{ $name }}-config }
+            - secretRef: { name: {{ include "ow.secretName" . }} }
+          livenessProbe:
+            # The loop touches /tmp/worker-heartbeat every few seconds. Stale = stuck = restart.
+            exec:
+              command: ["python", "-m", "worker.healthcheck"]
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources: {{- toYaml .Values.worker.resources | nindent 12 }}
+          securityContext: {{- include "ow.containerSecurity" . | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-worker-metrics
+  labels: {{- include "ow.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  selector: {{- include "ow.selector" $sel | nindent 4 }}
+  ports:
+    - name: metrics
+      port: 9100
+      targetPort: metrics

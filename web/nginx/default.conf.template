@@ -1,0 +1,42 @@
+# Rendered at container start by the nginx image (envsubst on ${API_UPSTREAM} only).
+# Edge rate limit for report submissions (F5): 10 a minute per IP, small burst allowed.
+limit_req_zone $binary_remote_addr zone=reports:10m rate=10r/m;
+limit_req_status 429;
+
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    server_tokens off;
+
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'" always;
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    location = /api/reports {
+        limit_req zone=reports burst=5 nodelay;
+        proxy_pass http://${API_UPSTREAM};
+        include /etc/nginx/snippets/proxy.inc;
+    }
+
+    location /api/ {
+        proxy_pass http://${API_UPSTREAM};
+        include /etc/nginx/snippets/proxy.inc;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'" always;
+    }
+}

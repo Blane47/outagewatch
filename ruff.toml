@@ -1,0 +1,14 @@
+line-length = 100
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM"]
+ignore = [
+  "S608",  # SQL built from constant fragments only; values always go in as parameters
+]
+
+[lint.per-file-ignores]
+"*/tests/*" = ["S101", "S105", "S106"]  # assert and test-only tokens are fine in tests
+
+[lint.isort]
+known-first-party = ["app", "worker", "conftest"]

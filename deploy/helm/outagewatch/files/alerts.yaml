@@ -1,0 +1,69 @@
+- name: outagewatch.slo
+  rules:
+    # SLO: 99% of report submissions succeed over 7 days (1% error budget).
+    # 429s are the rate limit doing its job, so only 5xx count as failures.
+    - record: outagewatch:submission_error_ratio:rate5m
+      expr: |
+        sum(rate(outagewatch_http_requests_total{route="/api/reports",method="POST",status=~"5.."}[5m]))
+        / clamp_min(sum(rate(outagewatch_http_requests_total{route="/api/reports",method="POST"}[5m])), 1e-9)
+    - record: outagewatch:submission_error_ratio:rate1h
+      expr: |
+        sum(rate(outagewatch_http_requests_total{route="/api/reports",method="POST",status=~"5.."}[1h]))
+        / clamp_min(sum(rate(outagewatch_http_requests_total{route="/api/reports",method="POST"}[1h])), 1e-9)
+    - alert: OutageWatchErrorBudgetBurn
+      # Burning 14.4x faster than allowed: at this rate the whole 7-day budget is gone in ~12 h.
+      expr: |
+        outagewatch:submission_error_ratio:rate1h > (14.4 * 0.01)
+        and outagewatch:submission_error_ratio:rate5m > (14.4 * 0.01)
+      labels:
+        severity: critical
+      annotations:
+        summary: Report submissions are failing fast enough to break the 99% SLO
+        description: "{{ $value | humanizePercentage }} of POST /api/reports returned 5xx over the last hour."
+        runbook: docs/runbooks/high-error-rate.md
+    - alert: OutageWatchSlowRequests
+      expr: |
+        histogram_quantile(0.95, sum by (le) (rate(outagewatch_http_request_duration_seconds_bucket{route=~"/api/reports|/api/incidents"}[5m]))) > 0.3
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: p95 latency above the 300 ms target
+        description: "p95 is {{ $value | humanizeDuration }} on the board and report endpoints."
+        runbook: docs/runbooks/slow-requests.md
+- name: outagewatch.components
+  rules:
+    - alert: OutageWatchQueueBacklog
+      expr: max(outagewatch_queue_depth) > 100
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: Reports are queuing up faster than the worker groups them
+        description: "{{ $value }} report ids are waiting in Redis."
+        runbook: docs/runbooks/worker.md
+    - alert: OutageWatchWorkerStuck
+      expr: time() - max(outagewatch_worker_heartbeat_timestamp_seconds) > 120
+      for: 2m
+      labels:
+        severity: critical
+      annotations:
+        summary: The worker loop has not completed for over 2 minutes
+        description: New reports are saved but nothing is being grouped or closed.
+        runbook: docs/runbooks/worker.md
+    - alert: OutageWatchWorkerMissing
+      expr: absent(outagewatch_worker_heartbeat_timestamp_seconds)
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: No worker is being scraped at all
+        runbook: docs/runbooks/worker.md
+    - alert: OutageWatchApiCapacityLow
+      expr: sum(up{job=~".*outagewatch.*-api"}) < 2
+      for: 2m
+      labels:
+        severity: critical
+      annotations:
+        summary: Fewer than 2 API pods are up (PDB floor)
+        runbook: docs/runbooks/high-error-rate.md

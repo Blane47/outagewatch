@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OutageWatch Buea</title>
+  <meta name="description" content="Live power and water outages in Buea, reported by neighbours.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <h1>OutageWatch <span>Buea</span></h1>
+      <p>Live power and water outages, reported by neighbours. No account needed.</p>
+    </div>
+  </header>
+
+  <main class="wrap layout">
+    <section class="panel report" aria-labelledby="report-title">
+      <h2 id="report-title">Report an outage</h2>
+      <form id="report-form" novalidate>
+        <label for="area">Area</label>
+        <select id="area" name="area" required>
+          <option value="">Loading areas…</option>
+        </select>
+
+        <fieldset class="utility">
+          <legend>What is out?</legend>
+          <label class="choice power">
+            <input type="radio" name="utility" value="power" checked>
+            <span><b aria-hidden="true">⚡</b> Power</span>
+          </label>
+          <label class="choice water">
+            <input type="radio" name="utility" value="water">
+            <span><b aria-hidden="true">💧</b> Water</span>
+          </label>
+        </fieldset>
+
+        <label for="note">Note <small>(optional)</small></label>
+        <textarea id="note" name="note" maxlength="140" rows="2"
+                  placeholder="e.g. Whole street dark since 6 pm"></textarea>
+        <p class="counter" id="note-count" aria-live="polite">0 / 140</p>
+
+        <button type="submit" id="submit">Send report</button>
+        <p class="message" id="report-message" role="status" aria-live="polite"></p>
+      </form>
+      <p class="fineprint">
+        An outage appears on the board once 3 people report the same area within 2 hours.
+        You can send up to 5 reports an hour.
+      </p>
+    </section>
+
+    <section class="panel board" aria-labelledby="board-title">
+      <div class="board-head">
+        <h2 id="board-title">Outages right now</h2>
+        <div class="filters" role="group" aria-label="Show">
+          <button type="button" class="filter" data-utility="" aria-pressed="true">All</button>
+          <button type="button" class="filter" data-utility="power" aria-pressed="false">⚡ Power</button>
+          <button type="button" class="filter" data-utility="water" aria-pressed="false">💧 Water</button>
+        </div>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="show-pending">
+        Also show unconfirmed reports (fewer than 3)
+      </label>
+      <ul id="incidents" class="incidents" aria-live="polite"></ul>
+      <p class="board-status" id="board-status">Loading…</p>
+    </section>
+  </main>
+
+  <footer class="wrap site-footer">
+    <p>Refreshes every 30 seconds. Your browser keeps a random id so the limit of 5 reports an
+       hour works without an account; the server stores only a scrambled form of it.</p>
+    <p>CEC437 DevOps group project, University of Buea.</p>
+  </footer>
+
+  <template id="incident-template">
+    <li class="incident">
+      <div class="incident-top">
+        <span class="badge"></span>
+        <h3 class="area"></h3>
+        <span class="state"></span>
+      </div>
+      <p class="duration"></p>
+      <p class="meta"></p>
+      <ul class="notes"></ul>
+      <div class="actions">
+        <button type="button" class="back">It's back</button>
+        <span class="back-count"></span>
+      </div>
+    </li>
+  </template>
+</body>
+</html>

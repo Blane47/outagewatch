@@ -1,0 +1,73 @@
+# Admission policies (Kyverno). Start in Audit, read the policy reports, then switch a
+# rule to Enforce once nothing legitimate breaks it.
+#   helm install kyverno kyverno/kyverno -n kyverno --create-namespace --version 3.10.0
+#   kubectl apply -f deploy/cluster/kyverno-policies.yaml
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: outagewatch-baseline
+  annotations:
+    policies.kyverno.io/description: Non-root, resource limits, no :latest, for OutageWatch pods.
+spec:
+  background: true
+  rules:
+    - name: run-as-non-root
+      match:
+        any:
+          - resources: { kinds: [Pod], namespaces: [outagewatch] }
+      validate:
+        failureAction: Enforce
+        message: Pods must run as a non-root user.
+        pattern:
+          spec:
+            securityContext:
+              runAsNonRoot: true
+    - name: require-limits
+      match:
+        any:
+          - resources: { kinds: [Pod], namespaces: [outagewatch] }
+      validate:
+        failureAction: Enforce
+        message: Every container needs CPU and memory limits.
+        pattern:
+          spec:
+            containers:
+              - resources:
+                  limits:
+                    cpu: "?*"
+                    memory: "?*"
+    - name: no-latest-tag
+      match:
+        any:
+          - resources: { kinds: [Pod], namespaces: [outagewatch] }
+      validate:
+        failureAction: Enforce
+        message: Images must use a fixed tag or digest, never :latest.
+        pattern:
+          spec:
+            containers:
+              - image: "!*:latest"
+---
+# Only images signed by this repository's CI workflow may run (cosign keyless).
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: outagewatch-signed-images
+spec:
+  webhookTimeoutSeconds: 30
+  rules:
+    - name: verify-ci-signature
+      match:
+        any:
+          - resources: { kinds: [Pod], namespaces: [outagewatch] }
+      verifyImages:
+        - imageReferences: ["ghcr.io/blane47/outagewatch-*"]
+          failureAction: Audit
+          mutateDigest: true
+          attestors:
+            - entries:
+                - keyless:
+                    issuer: https://token.actions.githubusercontent.com
+                    subject: "https://github.com/Blane47/outagewatch/.github/workflows/ci.yml@refs/heads/main"
+                    rekor:
+                      url: https://rekor.sigstore.dev

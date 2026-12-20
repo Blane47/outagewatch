@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "ow.fullname" . }}-config
+  labels: {{- include "ow.labels" . | nindent 4 }}
+data:
+  AREAS: {{ .Values.config.areas | quote }}
+  REPORTS_PER_HOUR: {{ .Values.config.reportsPerHour | quote }}
+  CONFIRM_THRESHOLD: {{ .Values.config.confirmThreshold | quote }}
+  RESTORE_THRESHOLD: {{ .Values.config.restoreThreshold | quote }}
+  MERGE_WINDOW_MINUTES: {{ .Values.config.mergeWindowMinutes | quote }}
+  STALE_HOURS: {{ .Values.config.staleHours | quote }}

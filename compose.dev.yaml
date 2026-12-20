@@ -1,0 +1,11 @@
+# Adds host ports so tests and debugging can reach Postgres and Redis directly.
+#   docker compose -f compose.yaml -f compose.dev.yaml up -d db redis
+services:
+  db:
+    ports: ["127.0.0.1:55432:5432"]
+  redis:
+    ports: ["127.0.0.1:56379:6379"]
+  api:
+    ports: ["127.0.0.1:8002:8000"]
+  worker:
+    ports: ["127.0.0.1:9100:9100"]

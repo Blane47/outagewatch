@@ -1,0 +1,43 @@
+{{- if .Values.monitoring.enabled }}
+{{- $name := include "ow.fullname" . -}}
+{{- $release := .Values.monitoring.prometheusRelease -}}
+{{- range $part := list (dict "component" "api" "port" "http") (dict "component" "worker" "port" "metrics") }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $name }}-{{ $part.component }}
+  labels: {{- include "ow.labels" $ | nindent 4 }}
+    release: {{ $release }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+      app.kubernetes.io/component: {{ $part.component }}
+  endpoints:
+    - port: {{ $part.port }}
+      path: /metrics
+      interval: 15s
+{{- end }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ $name }}-alerts
+  labels: {{- include "ow.labels" . | nindent 4 }}
+    release: {{ $release }}
+spec:
+  groups:
+    {{- .Files.Get "files/alerts.yaml" | nindent 4 }}
+---
+# Picked up by the Grafana sidecar in kube-prometheus-stack (label grafana_dashboard=1).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-dashboard
+  labels: {{- include "ow.labels" . | nindent 4 }}
+    grafana_dashboard: "1"
+data:
+  outagewatch.json: |-
+    {{- .Files.Get "files/dashboard.json" | nindent 4 }}
+{{- end }}

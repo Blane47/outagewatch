@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: outagewatch-dev
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Blane47/outagewatch.git
+    targetRevision: main
+    path: deploy/helm/outagewatch
+    helm:
+      releaseName: ow
+      valueFiles:
+        - values-dev.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: outagewatch-dev
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 3
+      backoff: { duration: 10s, factor: 2, maxDuration: 2m }

@@ -1,0 +1,78 @@
+{{- $name := include "ow.fullname" . -}}
+{{- $sel := dict "root" . "component" "web" -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-web
+  labels: {{- include "ow.labels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+spec:
+  replicas: {{ .Values.web.replicas }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: {{- include "ow.selector" $sel | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "ow.labels" . | nindent 8 }}
+        app.kubernetes.io/component: web
+    spec:
+      serviceAccountName: {{ $name }}
+      automountServiceAccountToken: false
+      securityContext: {{- include "ow.podSecurity" (dict "uid" 101) | nindent 8 }}
+      containers:
+        - name: web
+          image: {{ include "ow.image" $sel }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            # The ingress sends /api straight to the API; this only matters if someone
+            # port-forwards to the web pod. nginx still needs a name that resolves.
+            - name: API_UPSTREAM
+              value: {{ printf "%s-api:8000" $name }}
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          resources: {{- toYaml .Values.web.resources | nindent 12 }}
+          securityContext: {{- include "ow.containerSecurity" . | nindent 12 }}
+          volumeMounts:
+            # nginx renders its config into conf.d at start and keeps pid/temp files in /tmp.
+            - { name: confd, mountPath: /etc/nginx/conf.d }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: confd, emptyDir: {} }
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-web
+  labels: {{- include "ow.labels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+spec:
+  selector: {{- include "ow.selector" $sel | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}-web
+  labels: {{- include "ow.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.web.pdb.minAvailable }}
+  selector:
+    matchLabels: {{- include "ow.selector" $sel | nindent 6 }}
