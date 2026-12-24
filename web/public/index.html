@@ -2,92 +2,190 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>OutageWatch Buea</title>
   <meta name="description" content="Live power and water outages in Buea, reported by neighbours.">
+  <meta name="theme-color" content="#12324f">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
 </head>
 <body>
+  <!-- Icon shapes, drawn once and reused with <use>. Stroke follows the text colour. -->
+  <svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-power" viewBox="0 0 24 24">
+      <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>
+    </symbol>
+    <symbol id="i-water" viewBox="0 0 24 24">
+      <path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="M20 6 9 17l-5-5"/>
+    </symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/>
+    </symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24">
+      <path d="M12 5v14M5 12h14"/>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24">
+      <path d="M18 6 6 18M6 6l12 12"/>
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+    </symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24">
+      <path d="m9 6 6 6-6 6"/>
+    </symbol>
+  </svg>
+
   <header class="site-header">
-    <div class="wrap">
-      <h1>OutageWatch <span>Buea</span></h1>
-      <p>Live power and water outages, reported by neighbours. No account needed.</p>
+    <div class="wrap header-row">
+      <a class="brand" href="./" aria-label="OutageWatch Buea, home">
+        <svg class="logo" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+          <rect width="40" height="40" rx="10" fill="#ffffff" fill-opacity="0.12"/>
+          <path d="M17 7 9 21h6l-1.5 12L22 18h-6l1-11z" fill="#f0a64a"/>
+          <path d="M28 33a5 5 0 0 0 5-5c0-1.5-.7-2.8-2.1-4S28.4 21.2 28 19.4c-.4 1.8-1.5 3.4-2.9 4.6S23 26.5 23 28a5 5 0 0 0 5 5z" fill="#7cc4ef"/>
+        </svg>
+        <span class="brand-text">
+          <span class="brand-name">OutageWatch</span>
+          <span class="brand-city">Buea</span>
+        </span>
+      </a>
+      <p class="tagline">Power and water outages, reported by neighbours.</p>
     </div>
   </header>
 
-  <main class="wrap layout">
-    <section class="panel report" aria-labelledby="report-title">
-      <h2 id="report-title">Report an outage</h2>
-      <form id="report-form" novalidate>
-        <label for="area">Area</label>
-        <select id="area" name="area" required>
-          <option value="">Loading areas…</option>
-        </select>
-
-        <fieldset class="utility">
-          <legend>What is out?</legend>
-          <label class="choice power">
-            <input type="radio" name="utility" value="power" checked>
-            <span><b aria-hidden="true">⚡</b> Power</span>
-          </label>
-          <label class="choice water">
-            <input type="radio" name="utility" value="water">
-            <span><b aria-hidden="true">💧</b> Water</span>
-          </label>
-        </fieldset>
-
-        <label for="note">Note <small>(optional)</small></label>
-        <textarea id="note" name="note" maxlength="140" rows="2"
-                  placeholder="e.g. Whole street dark since 6 pm"></textarea>
-        <p class="counter" id="note-count" aria-live="polite">0 / 140</p>
-
-        <button type="submit" id="submit">Send report</button>
-        <p class="message" id="report-message" role="status" aria-live="polite"></p>
-      </form>
-      <p class="fineprint">
-        An outage appears on the board once 3 people report the same area within 2 hours.
-        You can send up to 5 reports an hour.
+  <main class="wrap">
+    <!-- Area overview: every area at a glance. Filled in by app.js. -->
+    <section class="overview" aria-labelledby="overview-title">
+      <div class="overview-head">
+        <h1 id="overview-title">Buea right now</h1>
+        <p class="overview-summary" id="overview-summary" aria-live="polite">Checking all areas…</p>
+      </div>
+      <ul class="area-grid" id="area-grid" aria-busy="true">
+        <li class="tile skeleton"></li><li class="tile skeleton"></li><li class="tile skeleton"></li>
+        <li class="tile skeleton"></li><li class="tile skeleton"></li><li class="tile skeleton"></li>
+        <li class="tile skeleton"></li><li class="tile skeleton"></li><li class="tile skeleton"></li>
+        <li class="tile skeleton"></li>
+      </ul>
+      <p class="legend" aria-hidden="true">
+        <span class="key normal">Normal</span>
+        <span class="key out-power">Power out</span>
+        <span class="key out-water">Water out</span>
+        <span class="key unconfirmed">Reported, not confirmed yet</span>
       </p>
     </section>
 
-    <section class="panel board" aria-labelledby="board-title">
-      <div class="board-head">
-        <h2 id="board-title">Outages right now</h2>
-        <div class="filters" role="group" aria-label="Show">
-          <button type="button" class="filter" data-utility="" aria-pressed="true">All</button>
-          <button type="button" class="filter" data-utility="power" aria-pressed="false">⚡ Power</button>
-          <button type="button" class="filter" data-utility="water" aria-pressed="false">💧 Water</button>
+    <div class="layout">
+      <!-- The board comes first in the page, so phones see outages before the form. -->
+      <section class="panel board" aria-labelledby="board-title">
+        <div class="board-head">
+          <h2 id="board-title">Outages</h2>
+          <div class="filters" role="group" aria-label="Show">
+            <button type="button" class="filter" data-utility="" aria-pressed="true">All</button>
+            <button type="button" class="filter power" data-utility="power" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-power"/></svg>Power</button>
+            <button type="button" class="filter water" data-utility="water" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-water"/></svg>Water</button>
+          </div>
         </div>
-      </div>
-      <label class="toggle">
-        <input type="checkbox" id="show-pending">
-        Also show unconfirmed reports (fewer than 3)
-      </label>
-      <ul id="incidents" class="incidents" aria-live="polite"></ul>
-      <p class="board-status" id="board-status">Loading…</p>
-    </section>
+        <label class="toggle">
+          <input type="checkbox" id="show-pending">
+          <span>Include unconfirmed reports</span>
+        </label>
+        <ul id="incidents" class="incidents" aria-live="polite" aria-busy="true">
+          <li class="card skeleton"></li><li class="card skeleton"></li><li class="card skeleton"></li>
+        </ul>
+        <div class="empty" id="empty" hidden>
+          <svg class="empty-icon" aria-hidden="true" focusable="false"><use href="#i-check-circle"/></svg>
+          <h3>No outages reported right now</h3>
+          <p>Lights on and taps running across Buea. If yours are not, be the first to report it.</p>
+        </div>
+        <p class="board-status" id="board-status"></p>
+      </section>
+
+      <!-- Desktop: a panel beside the board. Phone: a sheet that slides up from the button. -->
+      <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
+      <section class="panel report" id="report" aria-labelledby="report-title">
+        <div class="report-head">
+          <h2 id="report-title">Report an outage</h2>
+          <button type="button" class="icon-button sheet-close" id="sheet-close" aria-label="Close">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"/></svg>
+          </button>
+        </div>
+
+        <form id="report-form" novalidate>
+          <fieldset class="utility">
+            <legend>What is out?</legend>
+            <label class="choice power">
+              <input type="radio" name="utility" value="power" checked>
+              <span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-power"/></svg>Power</span>
+            </label>
+            <label class="choice water">
+              <input type="radio" name="utility" value="water">
+              <span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-water"/></svg>Water</span>
+            </label>
+          </fieldset>
+
+          <fieldset class="areas" id="areas">
+            <legend>Your area</legend>
+            <div class="chips" id="area-chips">
+              <span class="chip skeleton"></span><span class="chip skeleton"></span>
+              <span class="chip skeleton"></span><span class="chip skeleton"></span>
+              <span class="chip skeleton"></span><span class="chip skeleton"></span>
+            </div>
+          </fieldset>
+
+          <label class="note-label" for="note">Note <small>optional</small></label>
+          <textarea id="note" name="note" maxlength="140" rows="2"
+                    placeholder="e.g. Whole street dark since 6 pm"></textarea>
+          <p class="counter" id="note-count" aria-live="polite">0 / 140</p>
+
+          <p class="message" id="report-message" role="status" aria-live="polite"></p>
+          <button type="submit" class="primary" id="submit">Send report</button>
+          <p class="hint">Goes on the board after 3 reports from one area within 2 hours.</p>
+        </form>
+
+        <div class="sent" id="sent" hidden tabindex="-1">
+          <svg class="sent-icon" aria-hidden="true" focusable="false"><use href="#i-check-circle"/></svg>
+          <h3 id="sent-title">Report sent</h3>
+          <p id="sent-text"></p>
+          <div class="sent-actions">
+            <button type="button" class="secondary" id="send-another">Report something else</button>
+            <button type="button" class="primary sheet-only" id="sent-done">Back to the board</button>
+          </div>
+        </div>
+      </section>
+    </div>
   </main>
 
   <footer class="wrap site-footer">
-    <p>Refreshes every 30 seconds. Your browser keeps a random id so the limit of 5 reports an
-       hour works without an account; the server stores only a scrambled form of it.</p>
-    <p>CEC437 DevOps group project, University of Buea.</p>
+    <p>Updates every 30 seconds. No account needed.
+       CEC437 DevOps group project, University of Buea.</p>
   </footer>
 
+  <!-- Phone only: always within thumb reach. -->
+  <button type="button" class="fab" id="open-report" aria-controls="report" aria-expanded="false">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg>
+    Report an outage
+  </button>
+
   <template id="incident-template">
-    <li class="incident">
-      <div class="incident-top">
-        <span class="badge"></span>
+    <li class="card incident">
+      <div class="card-top">
         <h3 class="area"></h3>
-        <span class="state"></span>
+        <span class="badge"></span>
       </div>
-      <p class="duration"></p>
-      <p class="meta"></p>
-      <ul class="notes"></ul>
+      <p class="meta">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clock"/></svg>
+        <span class="duration"></span>
+      </p>
+      <p class="sub"></p>
+      <details class="notes">
+        <summary><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg><span class="notes-label"></span></summary>
+        <ul></ul>
+      </details>
       <div class="actions">
-        <button type="button" class="back">It's back</button>
+        <button type="button" class="back"></button>
         <span class="back-count"></span>
       </div>
     </li>
