@@ -20,6 +20,7 @@ const state = {
   loaded: false,
   voted: new Set(load("ow-voted", [])),
   openNotes: new Set(), // keep "notes" folds open across the 30 s refresh
+  showQuiet: false, // the folded list of areas with no outages
 };
 
 function load(key, fallback) {
@@ -115,27 +116,26 @@ function areaStatus() {
 }
 
 function renderOverview() {
-  const grid = $("area-grid");
+  const list = $("area-list");
   const status = areaStatus();
   let outAreas = 0;
   let pendingAreas = 0;
 
-  const tiles = state.areas.map((area) => {
-    const tile = el("li", "tile");
-    tile.append(el("span", "tile-name", area));
-    const pills = el("span", "tile-pills");
-    let out = false;
-    let pending = false;
+  const rows = state.areas.map((area, index) => {
+    const row = el("li", "row");
+    const pills = el("span", "row-pills");
+    const open = [];
+    let rank = 2; // 0 = confirmed outage, 1 = only unconfirmed reports, 2 = normal
     for (const utility of ["power", "water"]) {
       const incident = status.get(`${area}|${utility}`);
       const pill = el("span", `pill ${utility}`);
-      pill.append(icon(utility));
+      pill.append(el("span", "sr-only", `${LABEL[utility]} `), icon(utility));
       if (incident?.status === "confirmed") {
-        out = true;
+        rank = 0;
         pill.classList.add("out");
         pill.append(el("span", "", `Out ${shortDuration(incident.duration_minutes)}`));
       } else if (incident) {
-        pending = true;
+        rank = Math.min(rank, 1);
         pill.classList.add("pending");
         pill.append(el("span", "", "Reported"));
       } else {
@@ -143,26 +143,60 @@ function renderOverview() {
         pill.classList.add("ok");
         pill.append(el("span", "sr-only", "on"));
       }
-      pill.prepend(el("span", "sr-only", `${LABEL[utility]} `));
+      if (incident) open.push(incident);
       pill.title = `${LABEL[utility]}: ${incident ? pill.lastChild.textContent : "on"}`;
       pills.append(pill);
     }
-    if (out) outAreas += 1;
-    else if (pending) pendingAreas += 1;
-    tile.classList.toggle("has-out", out);
-    tile.classList.toggle("has-pending", !out && pending);
-    tile.append(pills);
-    return tile;
+
+    let sub = "No active outages";
+    if (open.length) {
+      const reports = open.reduce((n, i) => n + i.report_count, 0);
+      const latest = open.map((i) => i.last_report_at).sort().at(-1);
+      sub = rank === 0
+        ? `${plural(reports, "report")}, latest ${formatTime(latest)}`
+        : `${plural(reports, "report")}, not confirmed yet`;
+    }
+    if (rank === 0) outAreas += 1;
+    else if (rank === 1) pendingAreas += 1;
+
+    row.classList.toggle("has-out", rank === 0);
+    row.classList.toggle("has-pending", rank === 1);
+    const text = el("span", "row-text");
+    text.append(el("span", "row-name", area), el("span", "row-sub", sub));
+    row.append(text, pills);
+    return { row, rank, index };
   });
 
-  grid.replaceChildren(...tiles);
-  grid.setAttribute("aria-busy", "false");
+  // Areas with outages first, in the configured order. Areas with nothing going on fold into
+  // one line, so on a phone the board is not pushed a whole screen down.
+  rows.sort((x, y) => x.rank - y.rank || x.index - y.index);
+  const busy = rows.filter((r) => r.rank < 2).map((r) => r.row);
+  const quiet = rows.filter((r) => r.rank === 2).map((r) => r.row);
+  const items = [...busy];
+  if (quiet.length) {
+    const more = el("li", "row-more");
+    const fold = document.createElement("details");
+    fold.open = state.showQuiet;
+    fold.addEventListener("toggle", () => { state.showQuiet = fold.open; });
+    const summary = document.createElement("summary");
+    const label = busy.length
+      ? `${plural(quiet.length, "more area")} with no outages`
+      : `All ${quiet.length} areas: no outages`;
+    summary.append(el("span", "", label), icon("chevron"));
+    const inner = el("ul", "quiet-list");
+    inner.append(...quiet);
+    fold.append(summary, inner);
+    more.append(fold);
+    items.push(more);
+  }
+  list.replaceChildren(...items);
+  list.setAttribute("aria-busy", "false");
 
   const total = state.areas.length;
   let text = outAreas
     ? `Outages in ${outAreas} of ${total} areas`
     : `No confirmed outages in any of the ${total} areas`;
-  if (pendingAreas) text += `, ${plural(pendingAreas, "more area")} with unconfirmed reports`;
+  if (pendingAreas) text += `, ${pendingAreas} more with unconfirmed reports`;
   $("overview-summary").textContent = `${text}.`;
   $("overview-summary").dataset.kind = outAreas ? "out" : "clear";
 }
@@ -313,15 +347,28 @@ function showMessage(text, kind) {
   message.dataset.kind = kind;
 }
 
+// Uses the board as it was before this report arrived: the refresh comes a moment later.
 function showSent(area, utility) {
-  const already = state.incidents.some(
-    (i) => i.area === area && i.utility === utility && i.status === "confirmed",
-  );
+  const match = (i) => i.area === area && i.utility === utility;
+  const confirmed = state.incidents.some((i) => match(i) && i.status === "confirmed");
+  const pending = state.incidents.find((i) => match(i) && i.status === "pending");
   $("sent-title").textContent = `${LABEL[utility]} out in ${area}: sent`;
-  $("sent-text").textContent = already
-    ? `This outage is already on the board. Your report keeps it up to date.`
-    : `It goes on the board once ${CONFIRM_THRESHOLD} people in ${area} report it within 2 hours. ` +
-      `Ask a neighbour to report too.`;
+
+  const progress = $("sent-progress");
+  if (confirmed) {
+    $("sent-text").textContent = "This outage is already on the board. Your report keeps it up to date.";
+    progress.hidden = true;
+  } else {
+    const count = Math.min((pending?.report_count ?? 0) + 1, CONFIRM_THRESHOLD);
+    $("sent-text").textContent = count >= CONFIRM_THRESHOLD
+      ? `That makes ${CONFIRM_THRESHOLD} reports, so it goes on the board in a moment.`
+      : `It goes on the board once ${CONFIRM_THRESHOLD} people in ${area} report it within 2 hours. ` +
+        "Ask a neighbour to report too.";
+    const segments = progress.querySelectorAll(".segments span");
+    segments.forEach((seg, i) => seg.classList.toggle("filled", i < count));
+    $("sent-progress-label").textContent = `${count} of ${CONFIRM_THRESHOLD} reports`;
+    progress.hidden = false;
+  }
   $("report-form").hidden = true;
   $("sent").hidden = false;
   $("sent").focus();
