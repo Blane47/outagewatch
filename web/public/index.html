@@ -57,23 +57,21 @@
   </header>
 
   <main class="wrap">
-    <!-- Area overview: every area at a glance. Filled in by app.js. -->
+    <!-- Area overview: every area at a glance, outages first. Filled in by app.js. -->
     <section class="overview" aria-labelledby="overview-title">
       <div class="overview-head">
         <h1 id="overview-title">Buea right now</h1>
         <p class="overview-summary" id="overview-summary" aria-live="polite">Checking all areas…</p>
       </div>
-      <ul class="area-grid" id="area-grid" aria-busy="true">
-        <li class="tile skeleton"></li><li class="tile skeleton"></li><li class="tile skeleton"></li>
-        <li class="tile skeleton"></li><li class="tile skeleton"></li><li class="tile skeleton"></li>
-        <li class="tile skeleton"></li><li class="tile skeleton"></li><li class="tile skeleton"></li>
-        <li class="tile skeleton"></li>
+      <ul class="area-list" id="area-list" aria-busy="true">
+        <li class="row skeleton"></li><li class="row skeleton"></li><li class="row skeleton"></li>
+        <li class="row skeleton"></li><li class="row skeleton"></li><li class="row skeleton"></li>
       </ul>
       <p class="legend" aria-hidden="true">
-        <span class="key normal">Normal</span>
         <span class="key out-power">Power out</span>
         <span class="key out-water">Water out</span>
         <span class="key unconfirmed">Reported, not confirmed yet</span>
+        <span class="key normal">Grey icon: normal</span>
       </p>
     </section>
 
@@ -82,14 +80,15 @@
       <section class="panel board" aria-labelledby="board-title">
         <div class="board-head">
           <h2 id="board-title">Outages</h2>
-          <div class="filters" role="group" aria-label="Show">
+          <div class="filters segmented" role="group" aria-label="Show">
             <button type="button" class="filter" data-utility="" aria-pressed="true">All</button>
             <button type="button" class="filter power" data-utility="power" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-power"/></svg>Power</button>
             <button type="button" class="filter water" data-utility="water" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-water"/></svg>Water</button>
           </div>
         </div>
-        <label class="toggle">
-          <input type="checkbox" id="show-pending">
+        <label class="switch">
+          <input type="checkbox" id="show-pending" role="switch">
+          <span class="switch-track" aria-hidden="true"></span>
           <span>Include unconfirmed reports</span>
         </label>
         <ul id="incidents" class="incidents" aria-live="polite" aria-busy="true">
@@ -135,7 +134,7 @@
             </div>
           </fieldset>
 
-          <label class="note-label" for="note">Note <small>optional</small></label>
+          <label class="note-label" for="note">Note <small>(optional)</small></label>
           <textarea id="note" name="note" maxlength="140" rows="2"
                     placeholder="e.g. Whole street dark since 6 pm"></textarea>
           <p class="counter" id="note-count" aria-live="polite">0 / 140</p>
@@ -149,9 +148,13 @@
           <svg class="sent-icon" aria-hidden="true" focusable="false"><use href="#i-check-circle"/></svg>
           <h3 id="sent-title">Report sent</h3>
           <p id="sent-text"></p>
+          <div class="progress" id="sent-progress" hidden>
+            <div class="segments" aria-hidden="true"><span></span><span></span><span></span></div>
+            <p class="progress-label" id="sent-progress-label"></p>
+          </div>
           <div class="sent-actions">
-            <button type="button" class="secondary" id="send-another">Report something else</button>
             <button type="button" class="primary sheet-only" id="sent-done">Back to the board</button>
+            <button type="button" class="secondary" id="send-another">Report something else</button>
           </div>
         </div>
       </section>
@@ -180,13 +183,15 @@
         <span class="duration"></span>
       </p>
       <p class="sub"></p>
-      <details class="notes">
-        <summary><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg><span class="notes-label"></span></summary>
-        <ul></ul>
-      </details>
-      <div class="actions">
-        <button type="button" class="back"></button>
-        <span class="back-count"></span>
+      <div class="card-foot">
+        <details class="notes">
+          <summary><span class="notes-label"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></summary>
+          <ul></ul>
+        </details>
+        <div class="actions">
+          <button type="button" class="back"></button>
+          <span class="back-count"></span>
+        </div>
       </div>
     </li>
   </template>
